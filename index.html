@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Estate Costs Calculator (Simple — Waterfall + Chart)</title>
+<style>
+    :root{
+      --navy:#12284e;
+      --bg:#0f1a33; /* darker backdrop for chart section coherence */
+      --page:#f5f7fb;
+      --card:#ffffff; --border:#e6e8ef;
+      --blue:#4f7cff; --blue-text:#1e3a8a;
+      --green:#22c55e; --green-deep:#166534;
+      --red:#ef4444;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--page);color:#111827;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    .wrap{max-width:1200px;margin:28px auto;padding:0 16px}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+    .panel-head{background:#12284e;color:#fff;border-radius:12px 12px 0 0;padding:12px 16px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;justify-content:space-between}
+    .panel-body{padding:16px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:980px){.grid.two{grid-template-columns:1fr 1fr}}
+    label{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+    .field{position:relative}
+    .unit{position:absolute;right:10px;top:35px;color:#6b7280;font-size:12px}
+    input[type="number"]{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:14px}
+    .input-affix{display:flex;align-items:center;gap:6px}
+    .input-affix .prefix{color:#6b7280;font-size:14px;flex:0 0 auto}
+    .input-affix input{flex:1 1 auto}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    @media(min-width:980px){.kpis{grid-template-columns:repeat(4,1fr)}}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:74px}
+    .tile .t{font-size:12px;color:#6b7280} .tile .v{font-weight:700}
+    .tile-blue{background:#eef2ff;border-color:#c7d2fe;color:#1e3a8a}
+    .tile-green{background:#e8f5ee;border-color:#b7e4c7;color:#166534}
+    .cost-list{border:1px dashed var(--border);border-radius:10px;padding:10px;background:#f8fafc}
+    .cost-row{display:flex;justify-content:space-between;border-bottom:1px dashed var(--border);padding:8px 0}
+    .cost-row:last-child{border-bottom:0}
+    .water-title{font-weight:800;color:#1f2937; display:flex; justify-content:space-between; padding:8px 0}
+    .divider{height:1px;background:#e5e7eb;margin:8px 0;border-radius:999px}
+    .minus{color:#b42318; font-weight:700; margin-right:6px}
+    .neg-amount{color:#b42318; font-weight:700}
+    .green-banner{background:#166534;color:#fff;border-radius:10px;padding:12px 14px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+    .green-lite{background:#d1fae5;color:#065f46;border-radius:10px;padding:10px 12px;font-weight:700}
+    .muted{color:#6b7280; font-size:12px; margin-top:8px}
+    .tt{border-bottom:1px dotted #6b7280; cursor:help; position:relative}
+    .tt:focus::after, .tt:hover::after{content:attr(data-tip); position:absolute; left:0; top:120%; background:#111827; color:#fff; padding:8px 10px; border-radius:8px; width:max-content; max-width:280px; box-shadow:0 6px 20px rgba(0,0,0,.18); z-index:5}
+    .tt:focus{outline:none}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e0e7ff;color:#1e3a8a;border:1px solid #c7d2fe;margin-left:8px}
+    .btn{font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid #2a3b60;background:#1f3b82;color:#fff;cursor:pointer}
+    @media print { #dlPdf{display:none !important} @page{size:A4;margin:10mm} }
+
+    /* Chart panel (dark) */
+    .panel-dark{background:#0f1a33;border:1px solid #112345;color:#dbe4ff}
+    .panel-dark .panel-head{background:#0b1326}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.15);background:#0b1326;color:#dbe4ff;border-radius:999px;padding:6px 10px;font-size:12px}
+    .dot{width:10px;height:10px;border-radius:999px;background:#fff}
+    .chart-center{position:relative;display:flex;align-items:center;justify-content:center}
+    .chart-center .center-text{position:absolute;text-align:center;font-weight:800}
+    .center-text small{display:block;opacity:.8}
+  
+    select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:14px}
+    </style>
+<style>
+      #clientGuide { color:#1f2937 !important; font-size:14px; line-height:1.5; }
+      #clientGuide strong { color:#12284e; }
+      #clientGuide ul { color:#1f2937; }
+      #clientGuide li { margin-bottom:4px; }
+      #guideFigures div { font-size:14px; }
+      #guideFigures span { font-weight:600; }
+      #guideFormula { margin-top:6px; font-size:13px; color:#374151; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+<!-- INPUTS -->
+<section class="panel">
+<div class="panel-head">
+<span>ESTATE COSTS CALCULATOR </span>
+<div class="row">
+<button class="btn" id="dlPdf">Download PDF</button>
+</div>
+</div>
+<div class="panel-body">
+<div class="grid two">
+<div class="field"><label>Primary residence value</label><div class="input-affix"><span class="prefix">R</span><input id="primaryValue" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Other properties total value</label><div class="input-affix"><span class="prefix">R</span><input id="otherPropValue" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Investments payable to <u>estate</u> <span class="muted">(e.g., discretionary: unit trusts, shares, cash)</span></label><div class="input-affix"><span class="prefix">R</span><input id="invValue" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Investments payable to <u>beneficiaries</u> <span class="muted">(e.g., RA, pension/provident, endowments with nominated beneficiaries)</span></label><div class="input-affix"><span class="prefix">R</span><input id="invBenef" min="0" step="1000" type="number" value="0"/></div><div class="muted">Excluded from executor fees, CGT &amp; estate duty (paid directly to beneficiaries).</div></div>
+<div class="field"><label>Business interests value (if any)</label><div class="input-affix"><span class="prefix">R</span><input id="bizValue" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Vehicles total value (Owned)</label><div class="input-affix"><span class="prefix">R</span><input id="vehValue" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Other assets &amp; cash total</label><div class="input-affix"><span class="prefix">R</span><input id="otherAssets" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Life policies payable to <u>estate</u></label><div class="input-affix"><span class="prefix">R</span><input id="policyEstate" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Life policies payable to <u>beneficiaries</u></label><div class="input-affix"><span class="prefix">R</span><input id="policyBenef" min="0" step="1000" type="number" value="0"/></div></div>
+
+<div class="field"><label>Total liabilities (bonds, loans, vehicle finance etc.)</label><div class="input-affix"><span class="prefix">R</span><input id="liabilities" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field"><label>Funeral &amp; last expenses</label><div class="input-affix"><span class="prefix">R</span><input id="lastExpenses" min="0" step="500" type="number" value="0"/></div></div>
+<div class="field"><label>Liquid assets available to pay costs</label><div class="input-affix"><span class="prefix">R</span><input id="liquidAssets" min="0" step="1000" type="number" value="0"/></div></div>
+</div>
+<div class="grid two" style="margin-top:8px">
+<div class="field"><label>Annual taxable income (to auto-calc tax rate)</label><div class="input-affix"><span class="prefix">R</span><input id="annualIncome" min="0" step="1000" type="number" value="0"/></div></div>
+<div class="field">
+<label style="display:flex;align-items:center;gap:8px"><input checked="" id="autoTax" type="checkbox"/> Auto-calculate marginal tax rate from income (2025/26)</label>
+<div class="muted">You can override the rate under Assumptions.</div>
+</div>
+</div><div class="grid two" style="margin-top:8px"><div class="field"><label>Marital status</label><select id="maritalStatus"><option value="SINGLE">Single</option><option value="MARRIED">Married</option><option value="DIVORCED">Divorced</option><option value="WIDOWED">Widowed</option></select></div><div class="field" id="maritalRegimeField"><label>Marital regime</label><select id="maritalRegime"><option value="COP">In Community of Property (COP)</option><option value="ANC_ACC">ANC — with accrual</option><option value="ANC_NOACC">ANC — without accrual</option><option value="CUSTOMARY">Customary marriage</option><option value="OTHER">Other / Not sure</option></select></div><div class="field"><label style="display:flex;align-items:center;gap:8px"><input id="spouseBenef" type="checkbox"/>Spouse is the primary/sole beneficiary (apply s4(q) estate duty deduction)</label><div class="muted">When enabled, Estate Duty is set to R0 (spousal deduction). Fees and CGT still apply.</div></div></div>
+<details>
+<summary>Assumptions (edit if needed)</summary>
+<div class="grid two">
+<div class="field"><label><span class="tt" data-tip="Fee payable to the executor for administering the estate. Calculated here at 3.5% of assets that flow through the estate (excludes retirement funds and policies to beneficiaries).">Executor fee (%) — <strong>Locked at max (3.5%)</strong></span></label><input disabled="" id="execPct" step="0.1" style="background:#f3f4f6" type="number" value="3.5"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="15% VAT is charged on the executor’s fee.">VAT on executor fee (%) — <strong>Locked at 15%</strong></span></label><input disabled="" id="vatPct" step="0.1" style="background:#f3f4f6" type="number" value="15"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Statutory fee payable to the Master of the High Court (capped).">Master’s fee (R)</span></label><input id="mastersFee" step="100" type="number" value="7000"/></div>
+<div class="field"><label><span class="tt" data-tip="Estimated costs for gazette/newspaper notices, postage/courier, banking and file admin.">Standard admin/advertising (R)</span></label><input id="adminFees" step="100" type="number" value="8000"/></div>
+<div class="field"><label><span class="tt" data-tip="Estimated attorney &amp; Deeds Office charges to transfer immovable property from the estate.">Conveyancing + Deeds (% of property value)</span></label><input id="conveyPct" step="0.1" type="number" value="0.8"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Portion of a capital gain included in taxable income (typically 40% for individuals).">CGT inclusion rate (%)</span></label><input id="cgtInclusion" step="1" type="number" value="40"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Your marginal income tax rate, used to calculate CGT on taxable gains. Auto-calculated from income if enabled.">Marginal income tax rate (%) for CGT</span> <span class="badge tt" data-tip="" id="taxBadge">—</span></label><input id="mtr" step="1" type="number" value="45"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Annual CGT exclusion increases to R300,000 in the year of death.">Year-of-death CGT exclusion (R)</span></label><input id="cgtExcl" step="1000" type="number" value="300000"/></div>
+<div class="field"><label><span class="tt" data-tip="First R2,000,000 of the capital gain on a primary residence is excluded from CGT.">Primary residence exclusion (R)</span></label><input id="primaryExcl" step="1000" type="number" value="2000000"/></div>
+<div class="field"><label><span class="tt" data-tip="Used to estimate gains when base cost is unknown (e.g., 70% base / 30% gain).">Assumed base cost ratio – properties (%)</span></label><input id="propBaseRatio" step="1" type="number" value="70"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Used to estimate gains on investments/business when base cost is unknown.">Assumed base cost ratio – investments/business (%)</span></label><input id="invBaseRatio" step="1" type="number" value="70"/><span class="unit">%</span></div>
+<div class="field"><label><span class="tt" data-tip="Standard s4A deduction from dutiable estate (R3.5m).">Estate Duty abatement s4A (R)</span></label><input id="abatement" step="1000" type="number" value="3500000"/></div>
+<div class="field"><label><span class="tt" data-tip="Estate Duty rate increases from 20% to 25% above this threshold.">Estate Duty threshold (higher rate starts) (R)</span></label><input id="edThreshold" step="100000" type="number" value="30000000"/></div>
+<div class="field"><label>Estate Duty rate ≤ threshold (%)</label><input id="edRateLo" step="1" type="number" value="20"/><span class="unit">%</span></div>
+<div class="field"><label>Estate Duty rate &gt; threshold (%)</label><input id="edRateHi" step="1" type="number" value="25"/><span class="unit">%</span></div>
+</div>
+</details>
+</div>
+</section>
+<!-- RESULTS -->
+<section class="panel">
+<div class="panel-head"><span>RESULTS</span></div>
+<div class="panel-body">
+<div class="kpis">
+<div class="tile tile-blue"><div class="t">Total Estate Value (ED base)</div><div class="v" id="grossEstate">—</div></div>
+<div class="tile tile-blue"><div class="t">Net Estate After Costs &amp; Liabilities</div><div class="v" id="netEstate">—</div></div>
+<div class="tile tile-green"><div class="t">Total Estimated Costs</div><div class="v" id="totalCosts">—</div></div>
+<div class="tile tile-green"><div class="t">Recommended Life Cover</div><div class="v" id="lifeCoverTile">—</div></div>
+</div>
+<div class="cost-list" id="costList" style="margin-top:12px"></div>
+<div class="muted" id="lcFormula">Life Cover = Total Estimated Costs − Liquid Assets</div>
+<div class="muted" id="maritalNote">Marital regime: (not set) • Spouse beneficiary: No</div></div>
+</section>
+<!-- CHART -->
+<section class="panel panel-dark">
+<div class="panel-head"><span>Fees vs Liquid vs Cover</span></div>
+<div class="panel-body">
+<div class="legend">
+<span class="chip"><span class="dot" style="background:var(--blue)"></span> Fees</span>
+<span class="chip"><span class="dot" style="background:var(--green)"></span> Liquid</span>
+<span class="chip"><span class="dot" style="background:var(--red)"></span> Cover needed</span>
+</div>
+<div class="chart-center" style="max-width:380px;margin:0 auto;">
+<canvas aria-label="Fees vs Liquid vs Cover" height="380" id="coverChart" role="img" width="380"></canvas>
+<div class="center-text" id="chartCenter">
+<small>Cover</small>
+<div id="centerValue">R 0</div>
+</div>
+</div>
+</div>
+<!-- CLIENT GUIDE -->
+<section class="panel">
+<div class="panel-head"><span>Estate Costs &amp; Life Cover Guide</span></div>
+<div class="panel-body" id="clientGuide">
+<p style="margin-top:0">
+<strong>Why this matters:</strong> When someone passes away, <em>costs and taxes</em> must be paid before assets can be distributed.
+          If there isn’t enough cash available, heirs may need to sell assets quickly. Life cover ensures there’s enough liquidity so
+          the estate can be wound up smoothly.
+        </p>
+<div id="guideFigures" style="font-weight:700; margin:10px 0;"></div><div style="margin:10px 0 0 0"><div style="font-weight:700; margin-bottom:6px">Examples</div><ul style="margin:0 0 8px 18px"><li><strong>Investments payable to estate:</strong> Discretionary unit trusts, share portfolios, cash investments — form part of the estate and attract executor fees, CGT and possibly estate duty.</li><li><strong>Investments payable to beneficiaries:</strong> RAs, pension/provident funds, and endowments with nominated beneficiaries — pay out directly to beneficiaries and are excluded from executor fees, CGT and estate duty.</li></ul></div>
+<div class="muted" id="guideFormula"></div>
+<div style="margin-top:12px">
+<div style="font-weight:700; margin-bottom:6px">Key benefits of having sufficient cover</div>
+<ul style="margin:0 0 8px 18px">
+<li>Prevents forced, below‑value asset sales</li>
+<li>Protects heirs’ inheritance and cash flow</li>
+<li>Ensures a smooth, timely estate transfer</li>
+<li>Peace of mind knowing costs are fully covered</li>
+</ul>
+</div>
+</div>
+</section>
+</section>
+<section class="panel">
+<div class="panel-head"><span>Disclaimer</span></div>
+<div class="panel-body">
+<div style="font-size:13px; color:#4b5563; line-height:1.5">
+      This calculator provides <strong>illustrative estimates only</strong> and does not constitute tax, legal or financial advice. 
+      Results are based on the assumptions shown (e.g., executor fee at 3.5% + VAT, conveyancing percentage, CGT inclusion rate, and 
+      2025/26 marginal tax brackets). Actual fees and taxes may vary depending on professional quotes, estate complexity, and 
+      legislative changes. Please verify figures with the appointed executor/attorney and a qualified tax practitioner.
+      <br/><br/>
+<em>Version:</em> Estate Costs Calculator — 2025-09-04 (Retirement funds input removed)
+    </div>
+</div>
+</section>
+</div>
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    // 2025/26 marginal tax from income
+    function mtrFromIncome(income){
+      if(income <= 237100) return 18;
+      if(income <= 370500) return 26;
+      if(income <= 512800) return 31;
+      if(income <= 673000) return 36;
+      if(income <= 857900) return 39;
+      if(income <= 1817000) return 41;
+      return 45;
+    }
+    function bracketInfo(income){
+      const nf = (n)=> new Intl.NumberFormat('en-ZA').format(n);
+      if(income <= 237100) return {rate:18, label:`≤ R${nf(237100)}`};
+      if(income <= 370500) return {rate:26, label:`R${nf(237101)}–R${nf(370500)}`};
+      if(income <= 512800) return {rate:31, label:`R${nf(370501)}–R${nf(512800)}`};
+      if(income <= 673000) return {rate:36, label:`R${nf(512801)}–R${nf(673000)}`};
+      if(income <= 857900) return {rate:39, label:`R${nf(673001)}–R${nf(857900)}`};
+      if(income <= 1817000) return {rate:41, label:`R${nf(857901)}–R${nf(1817000)}`};
+      return {rate:45, label:`> R${nf(1817000)}`};
+    }
+
+    const el = (id)=> document.getElementById(id);
+    const ZAR = (n)=> new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(isFinite(n)?n:0);
+    const nz = (x)=> { const v = parseFloat(x); return isFinite(v) ? v : 0; };
+
+    let chart;
+
+    function calculate(){
+      // Inputs
+      const primary = nz(el('primaryValue').value);
+      const otherProp = nz(el('otherPropValue').value);
+      const inv = nz(el('invValue').value);
+      const invBenef = nz(el('invBenef')?.value);
+      const biz = nz(el('bizValue').value);
+      const veh = nz(el('vehValue').value);
+      const other = nz(el('otherAssets').value);
+      const polEst = nz(el('policyEstate').value);
+      const polBen = nz(el('policyBenef').value);
+      const liabilities = nz(el('liabilities').value);
+      const lastExp = nz(el('lastExpenses').value);
+      const liquid = nz(el('liquidAssets').value);
+
+      // Assumptions
+      const execPct = 3.5/100; // locked max
+      const vatPct = 15/100; // locked
+      const mastersFee = nz(el('mastersFee').value);
+      const adminFees = nz(el('adminFees').value);
+      const conveyPct = nz(el('conveyPct').value)/100;
+      const cgtIncl = nz(el('cgtInclusion').value)/100;
+
+      // Marginal tax rate for CGT (auto or manual)
+      let mtrPerc = nz(el('mtr').value);
+      const income = nz(el('annualIncome').value);
+      const spouseBenef = el('spouseBenef')?.checked;
+      const maritalStatus = el('maritalStatus')?.value || 'SINGLE';
+      const maritalRegime = el('maritalRegime')?.value || 'OTHER';
+      const auto = el('autoTax')?.checked;
+      if(auto){ mtrPerc = mtrFromIncome(income); el('mtr').value = mtrPerc; }
+      const mtr = mtrPerc/100;
+      const badge = el('taxBadge');
+      if(badge){
+        if(auto){ const bi = bracketInfo(income); badge.textContent = `${mtrPerc}%`; badge.setAttribute('data-tip', `From income R${new Intl.NumberFormat('en-ZA').format(income)} (2025/26 bracket ${bi.label}).`); }
+        else { badge.textContent = 'Manual'; badge.setAttribute('data-tip', 'Using the manual marginal rate set in this field.'); }
+      }
+
+      const cgtExcl = nz(el('cgtExcl').value);
+      const primaryExcl = nz(el('primaryExcl').value);
+      const propBaseRatio = nz(el('propBaseRatio').value)/100;
+      const invBaseRatio = nz(el('invBaseRatio').value)/100;
+
+      const abatement = nz(el('abatement').value);
+      const edThreshold = nz(el('edThreshold').value);
+      const edRateLo = nz(el('edRateLo').value)/100;
+      const edRateHi = nz(el('edRateHi').value)/100;
+
+      // Estate Duty Base (exclude retirement funds & policies to beneficiaries)
+      const estateDutyBase = primary + otherProp + inv + biz + veh + other + polEst;
+
+      // Estate Duty (deduct liabilities + last expenses before calculation)
+      const dutiableBefore = Math.max(0, estateDutyBase - (liabilities + lastExp));
+      const dutiable = Math.max(0, dutiableBefore - abatement);
+      let estateDuty = 0;
+      if (dutiable>0){
+        const lo = Math.min(dutiable, edThreshold);
+        const hi = Math.max(0, dutiable - edThreshold);
+        estateDuty = lo*edRateLo + hi*edRateHi;
+      }
+      // Apply spousal deduction (s4(q)) if spouse is sole/primary beneficiary
+      if (spouseBenef) { estateDuty = 0; }
+
+      // CGT (simple estimation)
+      const primaryGain = Math.max(0, primary - primary*propBaseRatio - primaryExcl);
+      const otherPropGain = Math.max(0, otherProp - otherProp*propBaseRatio);
+      const invGain = Math.max(0, inv - inv*invBaseRatio);
+      const bizGain = Math.max(0, biz - biz*invBaseRatio);
+      let grossGain = primaryGain + otherPropGain + invGain + bizGain;
+      grossGain = Math.max(0, grossGain - cgtExcl);
+      const taxableCapitalGain = grossGain * cgtIncl;
+      const CGT = taxableCapitalGain * mtr;
+
+      // Executor fee base (exclude retirement; include both policy types)
+      const executorBase = primary + otherProp + inv + biz + veh + other + polEst;
+      const executorFee = executorBase * execPct;
+      const executorVAT = executorFee * vatPct;
+      const conveyancing = (primary + otherProp) * conveyPct;
+
+      // Total estimated costs
+      const totalCosts = executorFee + executorVAT + mastersFee + adminFees + conveyancing + CGT + estateDuty;
+      const lifeCoverNeeded = Math.max(0, totalCosts - liquid);
+      const netEstate = Math.max(0, estateDutyBase - totalCosts - liabilities);
+
+      // Tiles
+      el('grossEstate').textContent = ZAR(estateDutyBase);
+      el('totalCosts').textContent = ZAR(totalCosts);
+      el('lifeCoverTile').textContent = ZAR(lifeCoverNeeded);
+      el('netEstate').textContent = ZAR(netEstate);
+
+      // Build waterfall list
+      const list = el('costList'); list.innerHTML = '';
+
+      // 1) Base
+      const baseRow = document.createElement('div'); baseRow.className='water-title';
+      baseRow.innerHTML = `<div><span class="tt" data-tip="Sum of all estate-duty-includable assets (excludes retirement funds and **investments/policies** payable directly to beneficiaries).">Estate Duty Base</span></div><div>${ZAR(estateDutyBase)}</div>`;
+      list.appendChild(baseRow);
+      const div0 = document.createElement('div'); div0.className='divider'; list.appendChild(div0);
+
+      // 2) Deductions (costs)
+      const tipMap = {
+        'Executor fee': 'Calculated as 3.5% of the executor fee base: all estate assets that flow through the estate (primary residence, other property, discretionary investments, business interests, vehicles, other assets, and policies payable to the **estate**). Excludes retirement funds, investments payable to beneficiaries (e.g., RA/endowments with beneficiaries), and any policies payable directly to beneficiaries.',
+        'VAT on executor fee': '15% of the executor’s fee (statutory VAT).',
+        'Master’s fee': 'Statutory Master of the High Court fee (user‑editable).',
+        'Standard admin/advertising': 'Fixed estimate for gazette/newspaper notices, postage/courier, banking and file admin (user‑editable).',
+        'Conveyancing & Deeds': 'Percentage of total immovable property value: (Primary residence + Other properties) × Conveyancing %. Defaults to 0.8%.',
+        'Capital Gains Tax (CGT)': 'CGT = (Deemed gains – Year‑of‑death exclusion – Primary residence exclusion) × Inclusion rate × Marginal tax rate. Gains estimated from base‑cost ratios set in Assumptions.',
+        'Estate Duty': 'Estate Duty is 20% up to the threshold (R30m) and 25% above it, applied to the dutiable estate after liabilities, last expenses and the s4A abatement (R3.5m). If the spouse is the sole/primary heir, s4(q) sets Estate Duty to R0.'
+      };
+      const items = [
+        ['Executor fee', executorFee],
+        ['VAT on executor fee', executorVAT],
+        ['Master’s fee', mastersFee],
+        ['Standard admin/advertising', adminFees],
+        ['Conveyancing & Deeds', conveyancing],
+        ['Capital Gains Tax (CGT)', CGT],
+        ['Estate Duty', estateDuty]
+      ];
+      items.forEach(([k,v])=>{
+        const row = document.createElement('div'); row.className='cost-row';
+        let label = `<span class="minus">–</span><span class="tt" data-tip="${tipMap[k]||''}">${k}</span>`;
+        if(k==='Capital Gains Tax (CGT)'){ label += ` <span class="badge" title="Applied marginal tax rate for CGT">${(mtrPerc||0).toFixed(0)}%</span>`; }
+        if(k==='Estate Duty' && spouseBenef){ label += ` <span class="badge" title="Spousal deduction applied (s4(q))">s4(q)</span>`; }
+        row.innerHTML = `<div>${label}</div><div class="neg-amount">-${ZAR(v)}</div>`;
+        list.appendChild(row);
+      });
+
+      // 3) Liabilities
+      const liRow = document.createElement('div'); liRow.className='cost-row';
+      liRow.innerHTML = `<div><span class="minus">–</span><span class="tt" data-tip="Outstanding debts such as bonds and loans, deducted after costs when calculating the net estate available to heirs.">Liabilities</span></div><div class="neg-amount">-${ZAR(liabilities)}</div>`;
+      list.appendChild(liRow);
+
+      // 4) Net Estate after costs & liabilities
+      const div1 = document.createElement('div'); div1.className='divider'; list.appendChild(div1);
+      const netRow = document.createElement('div'); netRow.className='water-title';
+      netRow.innerHTML = `<div><span class="tt" data-tip="Estate Duty Base minus all estimated costs and liabilities.">Net Estate After Costs & Liabilities</span></div><div>${ZAR(netEstate)}</div>`;
+      list.appendChild(netRow);
+
+      // 5) Recap total costs
+      const div2 = document.createElement('div'); div2.className='divider'; list.appendChild(div2);
+      const costRow = document.createElement('div'); costRow.className='cost-row'; costRow.style.fontWeight='700';
+      costRow.innerHTML = `<div><span class="tt" data-tip="Sum of executor fees, VAT, Master’s fee, admin/advertising, conveyancing, CGT and estate duty.">Total Estimated Costs</span></div><div>${ZAR(totalCosts)}</div>`;
+      list.appendChild(costRow);
+
+      // 6) Liquid assets (light green)
+      const la = document.createElement('div'); la.className='green-lite';
+      la.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px"><div><span class="tt" data-tip="Liquid funds available to pay costs, reducing how much life cover is needed.">Less: Liquid Assets Available</span></div><div>-${ZAR(liquid)}</div></div>`;
+      list.appendChild(la);
+
+      // 7) Recommended life cover (dark green banner)
+      const lc = document.createElement('div'); lc.className='green-banner'; lc.style.marginTop='4px';
+      lc.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px"><div><span class="tt" data-tip="The gap remaining after applying liquid assets to total estimated costs.">Recommended Life Cover (to fund costs)</span></div><div>${ZAR(lifeCoverNeeded)}</div></div>`;
+      list.appendChild(lc);
+
+      // Update marital info note
+      const mn = el('maritalNote');
+      if(mn){
+        const map = { 'COP':'In Community of Property (COP)','ANC_ACC':'ANC — with accrual','ANC_NOACC':'ANC — without accrual','CUSTOMARY':'Customary marriage','OTHER':'Other / Not sure' };
+        mn.textContent = `Status: ${maritalStatus} ${maritalStatus==='MARRIED'? '• Regime: '+(map[maritalRegime]||'Other/Not sure') : ''} • Spouse beneficiary: ${spouseBenef?'Yes':'No'}`;
+      }
+
+      // Life cover mini-formula
+      el('lcFormula').innerHTML = `Life Cover = <strong>Total Estimated Costs</strong> (${ZAR(totalCosts)}) − <strong>Liquid Assets</strong> (${ZAR(liquid)}) = <strong>${ZAR(lifeCoverNeeded)}</strong>`;
+      // Update client guide text
+      const gf = el('guideFigures');
+      if (gf){
+        gf.innerHTML = `<div style="display:grid;gap:8px">
+          <div><span style='color:#1e3a8a'>Total Estimated Costs:</span> ${ZAR(totalCosts)}</div>
+          <div><span style='color:#166534'>Less Liquid Assets:</span> ${ZAR(liquid)}</div>
+          <div><span style='color:#0b1326;font-weight:800'>Recommended Life Cover:</span> ${ZAR(lifeCoverNeeded)}</div>
+        </div>`;
+      }
+      const gfo = el('guideFormula');
+      if (gfo){
+        gfo.innerHTML = `Calculated as: <strong>Costs</strong> (${ZAR(totalCosts)}) − <strong>Liquid</strong> (${ZAR(liquid)}) = <strong>${ZAR(lifeCoverNeeded)}</strong>`;
+      }
+
+
+      // Update chart
+      updateChart(totalCosts, liquid, lifeCoverNeeded);
+    }
+
+    function updateChart(costs, liquid, cover){
+      const ctx = document.getElementById('coverChart');
+      const data = [Math.max(0,costs), Math.max(0, liquid), Math.max(0, cover)];
+      const labels = ['Fees','Liquid','Cover needed'];
+      const colors = [getComputedStyle(document.documentElement).getPropertyValue('--blue').trim(),
+                      getComputedStyle(document.documentElement).getPropertyValue('--green').trim(),
+                      getComputedStyle(document.documentElement).getPropertyValue('--red').trim()];
+      if(!chart){
+        chart = new Chart(ctx, {
+          type: 'doughnut',
+          data: { labels, datasets: [{ data, borderWidth: 0, hoverOffset: 4, cutout: '70%', backgroundColor: colors }]},
+          options: {
+            plugins: { legend: { display:false }, tooltip:{callbacks:{label:(c)=> `${labels[c.dataIndex]}: ` + new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(c.parsed)}}},
+            animation: { duration: 250 },
+            maintainAspectRatio: false
+          }
+        });
+      }else{
+        chart.data.datasets[0].data = data;
+        chart.update();
+      }
+      el('centerValue').textContent = new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(Math.max(0,cover));
+    }
+
+    function bind(){
+      document.querySelectorAll('input').forEach(i=> i.addEventListener('input', calculate));
+      document.getElementById('maritalRegime')?.addEventListener('change', calculate);
+      document.getElementById('maritalStatus')?.addEventListener('change', ()=>{
+        const f = el('maritalRegimeField');
+        if(f) f.style.display = (el('maritalStatus').value==='MARRIED')?'block':'none';
+        calculate();
+      });
+      // Initialize toggle on load
+      window.addEventListener('DOMContentLoaded', ()=>{
+        const f = el('maritalRegimeField');
+        if(f) f.style.display = (el('maritalStatus').value==='MARRIED')?'block':'none';
+      });
+      document.getElementById('spouseBenef')?.addEventListener('change', calculate);
+      document.getElementById('dlPdf')?.addEventListener('click', ()=> window.print());
+
+      calculate();
+    }
+    window.addEventListener('DOMContentLoaded', bind);
+  </script>
+</body>
+</html>
